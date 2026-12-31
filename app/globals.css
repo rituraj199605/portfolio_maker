@@ -1,0 +1,108 @@
+/* app/globals.css — Portfolio Maker app design tokens (design-spec H.6). */
+
+:root {
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-2: #f4f4f2;
+  --border: #e4e4e0;
+  --border-strong: #cfcfc9;
+  --text: #1c1c1a;
+  --text-2: #5c5c57;
+  --text-3: #6e6e68;
+  --accent: #3451d1;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e6eafb;
+  --success: #2b7a3d;
+  --warning: #a15c00;
+  --danger: #c0362c;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 10px;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 8px 28px -8px rgb(0 0 0 / 0.25);
+
+  --font-ui: var(--font-inter), ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-mono: var(--font-mono-editor), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --bg: #111113;
+  --surface: #18181b;
+  --surface-2: #1f1f23;
+  --border: #2e2e33;
+  --border-strong: #3f3f46;
+  --text: #ececee;
+  --text-2: #a1a1aa;
+  --text-3: #8b8b94;
+  --accent: #8197f7;
+  --accent-contrast: #0e1230;
+  --accent-soft: #25294a;
+  --success: #5bc97a;
+  --warning: #f0a84b;
+  --danger: #ff7b72;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111113;
+    --surface: #18181b;
+    --surface-2: #1f1f23;
+    --border: #2e2e33;
+    --border-strong: #3f3f46;
+    --text: #ececee;
+    --text-2: #a1a1aa;
+    --text-3: #8b8b94;
+    --accent: #8197f7;
+    --accent-contrast: #0e1230;
+    --accent-soft: #25294a;
+    --success: #5bc97a;
+    --warning: #f0a84b;
+    --danger: #ff7b72;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

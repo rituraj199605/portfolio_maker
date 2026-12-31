@@ -21,3 +21,6 @@ Thumbs.db
 *.log
 playwright-report/
 test-results/
+
+# generated template asset strings (built by scripts/build-assets.mjs)
+src/templates/generated/

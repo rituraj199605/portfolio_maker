@@ -1,0 +1,51 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.input {
+  font: inherit;
+  font-size: 14px;
+  padding: 0 var(--s-3);
+  height: 38px;
+  border-radius: var(--r-1);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  width: 100%;
+}
+.input:focus-visible {
+  border-color: var(--accent);
+}
+.invalid {
+  border-color: var(--danger);
+}
+.hint {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.error {
+  font-size: 12px;
+  color: var(--danger);
+}
+.inputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.reveal {
+  position: absolute;
+  right: var(--s-2);
+  background: none;
+  border: none;
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 6px;
+}
