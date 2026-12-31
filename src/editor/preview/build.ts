@@ -3,6 +3,7 @@
 
 import { parse } from "../../core/parse";
 import { getTemplate } from "../../templates";
+import { notShownWarnings } from "../../templates/notshown";
 import { buildDocument } from "../../core/render/document";
 import { isSafe } from "../../core/render/html";
 import type { RenderContext } from "../../templates/types";
@@ -73,7 +74,7 @@ export function renderPreview(source: string, origin: string, updatedAt?: string
     srcmap: doc.srcmap,
     blockMap: buildBlockMap(doc),
     template: doc.template,
-    warnings: doc.warnings,
+    warnings: [...doc.warnings, ...notShownWarnings(doc, source)],
   };
 }
 

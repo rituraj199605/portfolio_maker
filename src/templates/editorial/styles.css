@@ -1,0 +1,108 @@
+/* Editorial CV — "The broadsheet résumé". Light only. Design-spec I.3. */
+
+.ed {
+  --paper: #ffffff;
+  --ink: #111111;
+  --ink-2: #4a4a4a;
+  --rule: #111111;
+  --rule-soft: #dadada;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  margin: 0;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.ed-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 120px 24px 160px;
+}
+.ed-name {
+  font-size: 92px;
+  line-height: 0.95;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.ed-headrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 8px;
+}
+.ed-role { font-style: italic; font-size: 26px; line-height: 1.2; }
+.ed-contact { font-size: 15px; line-height: 1.5; color: var(--ink-2); text-align: right; }
+.ed-contact a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+h1.ed-headline {
+  font-size: 22px;
+  line-height: 1.45;
+  font-weight: 400;
+  border-top: 1px solid var(--rule);
+  padding-top: 24px;
+  margin: 24px 0 0;
+}
+.pm-chip { font-style: italic; }
+.ed-photo {
+  float: right;
+  width: 112px;
+  height: 140px;
+  object-fit: cover;
+  margin: 0 0 12px 24px;
+}
+
+.ed-section {
+  display: grid;
+  grid-template-columns: 176px 1fr;
+  column-gap: 40px;
+  border-top: 1px solid var(--rule);
+  padding-top: 20px;
+  margin-top: 48px;
+}
+h2.ed-label {
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0;
+}
+.ed-content > :first-child { margin-top: 0; }
+.ed-entry { margin-bottom: 24px; }
+.ed-entry:last-child { margin-bottom: 0; }
+.ed-entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.ed-org { font-size: 18px; line-height: 1.35; font-weight: 600; margin: 0; }
+.ed-dates { font-size: 15px; line-height: 1.35; color: var(--ink-2); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.ed-role2 { font-style: italic; font-size: 17px; line-height: 1.35; margin: 2px 0; }
+.ed-loc { font-size: 15px; color: var(--ink-2); }
+.ed-prose { font-size: 16.5px; line-height: 1.55; }
+.ed-prose p { margin: 6px 0; }
+.ed-prose a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.ed-bullets { list-style: none; padding: 0; margin: 6px 0 0; }
+.ed-bullets li { position: relative; padding-left: 18px; }
+.ed-bullets li::before { content: "–"; position: absolute; left: 0; }
+.ed-skillrow { display: grid; grid-template-columns: 140px 1fr; gap: 8px; margin: 4px 0; }
+.ed-skillrow .g { font-weight: 600; }
+.ed-projline { margin: 4px 0; }
+.ed-projline .t { font-weight: 600; }
+
+.ed-footer { margin-top: 48px; font-size: 12px; color: var(--ink-2); }
+.ed-footer a { color: var(--ink-2); }
+
+@media (max-width: 1023px) {
+  .ed-name { font-size: 68px; }
+  .ed-section { grid-template-columns: 120px 1fr; column-gap: 24px; }
+}
+@media (max-width: 560px) {
+  .ed-page { padding: 48px 20px 64px; }
+  .ed-name { font-size: 48px; }
+  .ed-section { grid-template-columns: 1fr; }
+  h2.ed-label { border-top: 1px solid var(--rule-soft); padding-top: 8px; margin-bottom: 8px; font-size: 11px; }
+  .ed-contact { text-align: left; }
+  .ed-entry-head { display: block; }
+}
+
+/* Print-simulation on screen (for the page-count estimate). */
+.pm-print-sim .ed-page { padding: 0; }
+.pm-print-sim .ed-footer { display: none; }

@@ -1325,6 +1325,8 @@ Figma push (I.5) happens after M7 by whoever holds the Figma tools (coordinator)
 | `delete_account()` blocked by platform permissions on `auth.users` | M / L | It's Should; move to Later if it fails. No service key |
 | Vercel CDN caching misconfigured, so stale > 10 s | L / M | E8 polls the real production URL; header asserted in a test |
 
+**Accepted security-advisor findings (after 0001 + 0002, 2026-12-31):** performance clean; security shows 4 `authenticated_security_definer_function_executable` (the intended RPCs `username_status`, `publish_portfolio`, `unpublish_portfolio`, `delete_account` — each checks `auth.uid()` and touches only the caller's rows) and `auth_leaked_password_protection` (a paid-plan Auth feature). All **accepted for v1**.
+
 ### K.2 Owner must do (not possible through our tools)
 
 1. **Supabase Dashboard, Authentication, Sign In / Providers, Email**: turn **off "Confirm email"**; set **minimum password length = 8**.

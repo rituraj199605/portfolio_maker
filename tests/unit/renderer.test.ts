@@ -69,6 +69,22 @@ describe("U8 renderer", () => {
     expect(html).not.toContain("PREVIEW_RUNTIME");
   });
 
+  for (const id of ["minimal", "bento", "editorial"] as const) {
+    it(`renders the sample in ${id} with no leakage and one h1`, () => {
+      const d = docOf(SAMPLE);
+      d.template = id;
+      const tpl = getTemplate(id);
+      const pub = buildDocument(d, tpl.render(d, ctx("public")), ctx("public"));
+      expect(pub).not.toMatch(/undefined|\[object /);
+      expect((pub.match(/<h1/g) || []).length).toBe(1);
+      expect(pub).toContain("Alex Morgan");
+      expect(pub).not.toContain("data-pm=");
+      // preview mode adds data-pm
+      const prev = buildDocument(d, tpl.render(d, ctx("preview")), ctx("preview"));
+      expect(prev).toContain("data-pm=");
+    });
+  }
+
   it("escapes </script> inside any embedded JSON", () => {
     const tricky = docOf("---\nname: \"</script><b>x\"\n---\nhi\n");
     tricky.template = "minimal";

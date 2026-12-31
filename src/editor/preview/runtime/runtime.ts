@@ -249,6 +249,10 @@ type Msg = { type: string; [k: string]: unknown };
         else finishEdit(true);
         break;
       }
+      case "pm:print": {
+        window.print();
+        break;
+      }
       case "pm:flash": {
         const el = document.querySelector(`[data-pm="${Number(msg.id)}"]`);
         if (el) {

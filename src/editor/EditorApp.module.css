@@ -26,6 +26,16 @@
   border: 1px solid var(--border);
   border-radius: var(--r-1);
 }
+.tplSelect {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-1);
+  padding: 4px 8px;
+  cursor: pointer;
+}
 .spacer {
   flex: 1;
 }

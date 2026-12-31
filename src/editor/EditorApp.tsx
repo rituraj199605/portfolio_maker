@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import type { EditorView } from "@codemirror/view";
 import type { ChangeSet } from "@codemirror/state";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
+import { isolateHistory } from "@codemirror/commands";
 import { createEditor, createEditorFromJSON, serializeState } from "./cm/setup";
 import { reveal } from "./cm/flash";
-import { renderPreview } from "./preview/build";
+import { renderPreview, setTemplateInSource } from "./preview/build";
 import { PreviewHost, type CommitInput } from "./preview/host";
 import { RevLog } from "./doc/revlog";
 import { EditorBus, type Envelope } from "./doc/bus";
@@ -15,8 +16,7 @@ import { applyCommit as applyCommitToView } from "./doc/apply";
 import { Saver, readMirror, type SaveStatus } from "./save/autosave";
 import { browserClient } from "../lib/supabase/browser";
 import { localUsernameStatus, suggestUsername, type UsernameStatus } from "../core/model/username";
-import { isImplemented } from "../templates";
-import { TEMPLATE_META } from "../templates/meta";
+import { TEMPLATE_META, TEMPLATE_ORDER } from "../templates/meta";
 import type { Warning } from "../core/model/types";
 import { Button } from "../ui/Button";
 import styles from "./EditorApp.module.css";
@@ -423,6 +423,28 @@ export function EditorApp({ init }: { init: EditorInit }) {
     sourceWinRef.current?.focus();
   }
 
+  function switchTemplate(id: string) {
+    const view = viewRef.current;
+    if (!ownerRef.current || !view || id === templateId) return;
+    const text = view.state.doc.toString();
+    const m = /^template:[ \t]*.*$/m.exec(text);
+    if (/^---\n/.test(text) && m) {
+      view.dispatch({
+        changes: { from: m.index, to: m.index + m[0].length, insert: `template: ${id}` },
+        annotations: isolateHistory.of("full"),
+        userEvent: "input.switch",
+      });
+    } else {
+      const next = setTemplateInSource(text, id);
+      view.dispatch({
+        changes: { from: 0, to: text.length, insert: next },
+        annotations: isolateHistory.of("full"),
+        userEvent: "input.switch",
+      });
+    }
+    view.focus();
+  }
+
   function toggleEdit() {
     setEditMode((prev) => {
       const next = !prev;
@@ -500,7 +522,6 @@ export function EditorApp({ init }: { init: EditorInit }) {
   const pubState: "no" | "published" | "changes" =
     publishedVersion == null ? "no" : publishedVersion === version ? "published" : "changes";
   const pubLabel = pubState === "no" ? "Not published" : pubState === "published" ? "Published" : "Unpublished changes";
-  const tplName = TEMPLATE_META[templateId]?.name ?? "Minimal Developer";
   const errorCount = warnings.length;
 
   function revealWarning(w: Warning) {
@@ -515,10 +536,20 @@ export function EditorApp({ init }: { init: EditorInit }) {
     <div className={styles.app}>
       <div className={styles.toolbar}>
         <span className={styles.brand}>Portfolio Maker</span>
-        <span className={styles.tpl} title="Template switching comes next">
-          {tplName}
-          {isImplemented(templateId as never) ? "" : " (preview)"}
-        </span>
+        <select
+          className={styles.tplSelect}
+          value={templateId}
+          onChange={(e) => switchTemplate(e.target.value)}
+          disabled={popped}
+          aria-label="Template"
+          title="Switch template (keeps your content)"
+        >
+          {TEMPLATE_ORDER.map((id) => (
+            <option key={id} value={id}>
+              {TEMPLATE_META[id].name}
+            </option>
+          ))}
+        </select>
         <Button variant="ghost" className={styles.popBtn} onClick={popped ? dockFromMain : popOut}>
           {popped ? "Dock editor" : "Pop out"}
         </Button>
@@ -543,6 +574,11 @@ export function EditorApp({ init }: { init: EditorInit }) {
         <span className={styles.badge} data-p={pubState}>
           {pubLabel}
         </span>
+        {templateId === "editorial" && (
+          <Button variant="ghost" onClick={() => previewHostRef.current?.print()} title="Open the print dialog to save a PDF">
+            Download PDF
+          </Button>
+        )}
         <Button variant="primary" onClick={onPublishClick} disabled={!!paused}>
           {pubState === "changes" ? "Publish changes" : "Publish"}
         </Button>

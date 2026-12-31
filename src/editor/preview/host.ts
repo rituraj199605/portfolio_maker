@@ -77,6 +77,10 @@ export class PreviewHost {
     this.postToFrame({ type: "pm:flash", id });
   }
 
+  print() {
+    this.postToFrame({ type: "pm:print" });
+  }
+
   private whenReady(fn: () => void) {
     if (this.ready) fn();
     else this.onReadyQueue.push(fn);

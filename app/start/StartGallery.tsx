@@ -10,7 +10,7 @@ import { TEMPLATE_META, TEMPLATE_ORDER } from "@/src/templates/meta";
 import { Button } from "@/src/ui/Button";
 import styles from "./start.module.css";
 
-const IMPLEMENTED = new Set(["minimal"]);
+const IMPLEMENTED = new Set(["minimal", "bento", "editorial"]);
 
 export function StartGallery() {
   const router = useRouter();

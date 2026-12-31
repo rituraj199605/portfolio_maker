@@ -4,11 +4,17 @@
 import type { Template, TemplateId } from "./types";
 import { TEMPLATE_META } from "./meta";
 import { render as minimalRender } from "./minimal/render";
+import { render as bentoRender } from "./bento/render";
+import { render as editorialRender } from "./editorial/render";
 
 const minimal: Template = { ...TEMPLATE_META.minimal, render: minimalRender };
+const bento: Template = { ...TEMPLATE_META.bento, render: bentoRender };
+const editorial: Template = { ...TEMPLATE_META.editorial, render: editorialRender };
 
 const IMPLEMENTED: Partial<Record<TemplateId, Template>> = {
   minimal,
+  bento,
+  editorial,
 };
 
 export function getTemplate(id: TemplateId): Template {
