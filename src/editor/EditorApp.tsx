@@ -3,13 +3,22 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { EditorView } from "@codemirror/view";
+import type { ChangeSet } from "@codemirror/state";
+import { isolateHistory } from "@codemirror/commands";
+import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
+import { EditorView as CMView } from "@codemirror/view";
 import { createEditor } from "./cm/setup";
-import { buildPreview } from "./preview/build";
+import { reveal, flashEffect } from "./cm/flash";
+import { renderPreview } from "./preview/build";
+import { PreviewHost, type CommitInput } from "./preview/host";
+import { RevLog } from "./doc/revlog";
+import { writeback } from "../core/writeback/writeback";
 import { Saver, readMirror, type SaveStatus } from "./save/autosave";
 import { browserClient } from "../lib/supabase/browser";
 import { localUsernameStatus, suggestUsername, type UsernameStatus } from "../core/model/username";
 import { isImplemented } from "../templates";
 import { TEMPLATE_META } from "../templates/meta";
+import type { Warning } from "../core/model/types";
 import { Button } from "../ui/Button";
 import styles from "./EditorApp.module.css";
 
@@ -23,65 +32,151 @@ export interface EditorInit {
   publishedVersion: number | null;
   updatedAt: string;
   siteUrl: string;
+  local?: boolean; // dev harness: no DB, mirror-only save
 }
 
 export function EditorApp({ init }: { init: EditorInit }) {
   const router = useRouter();
-  const hostRef = useRef<HTMLDivElement>(null);
+  const hostElRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const previewHostRef = useRef<PreviewHost | null>(null);
+  const revlogRef = useRef<RevLog>(new RevLog(0));
+  const lastTemplateRef = useRef<string>("");
   const saverRef = useRef<Saver | null>(null);
-  const lastGoodRef = useRef<string>("");
   const renderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sourceRef = useRef<string>(init.source);
+  const editModeRef = useRef<boolean>(true);
+  const pausedRef = useRef<boolean>(false);
 
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [statusAt, setStatusAt] = useState<number>();
   const [version, setVersion] = useState(init.version);
-  const [templateId, setTemplateId] = useState(normalizeTemplate(init.template));
-  const [pubSuggestion, setPubSuggestion] = useState("");
   const [publishedVersion, setPublishedVersion] = useState<number | null>(init.publishedVersion);
   const [username, setUsername] = useState<string | null>(init.username);
+  const [templateId, setTemplateId] = useState(normalizeTemplate(init.template));
+  const [pubSuggestion, setPubSuggestion] = useState("");
   const [paused, setPaused] = useState<{ line: number; message: string } | null>(null);
+  const [warnings, setWarnings] = useState<Warning[]>([]);
+  const [warnOpen, setWarnOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const [editMode, setEditMode] = useState(true);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [tab, setTab] = useState<"source" | "preview">("source");
   const [menuOpen, setMenuOpen] = useState(false);
   const [pubOpen, setPubOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const origin = typeof window !== "undefined" ? window.location.origin : init.siteUrl;
 
-  const rerender = useCallback(
+  const showToast = useCallback((m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  const pushDiagnostics = useCallback((ws: Warning[]) => {
+    const view = viewRef.current;
+    if (!view) return;
+    const diags: Diagnostic[] = ws.map((w) => {
+      const line = Math.min(Math.max(1, w.line), view.state.doc.lines);
+      const l = view.state.doc.line(line);
+      return {
+        from: w.from ?? l.from,
+        to: w.to ?? l.to,
+        severity: w.severity === "info" ? "info" : "warning",
+        message: w.message,
+      };
+    });
+    view.dispatch(setDiagnostics(view.state, diags));
+  }, []);
+
+  const renderNow = useCallback(
     (src: string) => {
-      const res = buildPreview(src, origin, "preview", { updatedAt: init.updatedAt });
-      if (res.ok && res.html) {
-        setPaused(null);
-        lastGoodRef.current = res.html;
-        if (frameRef.current) frameRef.current.srcdoc = res.html;
-      } else if (res.yamlError) {
-        setPaused({ line: res.yamlError.line, message: res.yamlError.message });
+      const host = previewHostRef.current;
+      if (!host) return;
+      const rev = revlogRef.current.rev;
+      const res = renderPreview(src, origin, init.updatedAt);
+      if (!res.ok) {
+        pausedRef.current = true;
+        setPaused({ line: res.yamlError!.line, message: res.yamlError!.message });
+        host.setMode(editModeRef.current, true);
+        return;
+      }
+      pausedRef.current = false;
+      setPaused(null);
+      setWarnings(res.warnings ?? []);
+      pushDiagnostics(res.warnings ?? []);
+      host.store({ rev, text: src, srcmap: res.srcmap!, blockMap: res.blockMap! });
+      const tpl = res.template!;
+      if (tpl !== lastTemplateRef.current) {
+        lastTemplateRef.current = tpl;
+        host.load(res.html!, rev);
+        host.setMode(editModeRef.current, false);
+      } else {
+        host.render(rev, res.body!, res.htmlAttrs!, res.bodyAttrs!);
       }
     },
-    [origin, init.updatedAt]
+    [origin, init.updatedAt, pushDiagnostics]
   );
 
   const scheduleRender = useCallback(
     (src: string) => {
       if (renderTimer.current) clearTimeout(renderTimer.current);
-      renderTimer.current = setTimeout(() => rerender(src), 150);
+      renderTimer.current = setTimeout(() => renderNow(src), 150);
     },
-    [rerender]
+    [renderNow]
   );
 
+  // --- commit / reveal handlers (owner) ------------------------------------
+  const applyCommit = useCallback(
+    (input: CommitInput): boolean => {
+      const view = viewRef.current;
+      const log = revlogRef.current;
+      if (!view) return false;
+      const r = writeback(input.base, input.entry, input.value);
+      if ("error" in r) {
+        const m = log.map(input.rev, input.entry.from, input.entry.to);
+        if (m) reveal(view, m.from, m.to);
+        showToast("Couldn't write that safely; edit it in the source.");
+        return false;
+      }
+      const mapped = log.map(input.rev, r.from, r.to);
+      if (!mapped || view.state.doc.sliceString(mapped.from, mapped.to) !== r.expected) {
+        showToast("The source changed while you were editing; nothing was overwritten.");
+        const m = log.map(input.rev, input.entry.from, input.entry.to);
+        if (m) reveal(view, m.from, m.to);
+        return false;
+      }
+      view.dispatch({
+        changes: { from: mapped.from, to: mapped.to, insert: r.insert },
+        annotations: isolateHistory.of("full"),
+        userEvent: "input.preview",
+        effects: [
+          CMView.scrollIntoView(mapped.from, { y: "center" }),
+          flashEffect.of({ from: mapped.from, to: mapped.from + r.insert.length }),
+        ],
+      });
+      setTimeout(() => {
+        try {
+          viewRef.current?.dispatch({ effects: flashEffect.of(null) });
+        } catch {
+          /* gone */
+        }
+      }, 1200);
+      return true;
+    },
+    [showToast]
+  );
 
-  // Mount CodeMirror + Saver once.
+  // Mount CodeMirror + preview host + saver once.
   useEffect(() => {
-    if (!hostRef.current || viewRef.current) return;
+    if (!hostElRef.current || viewRef.current || !frameRef.current) return;
 
     const saver = new Saver({
       id: init.id,
       uid: init.uid,
       version: init.version,
+      local: init.local,
       onStatus: (s, at) => {
         setStatus(s);
         if (at) setStatusAt(at);
@@ -91,31 +186,46 @@ export function EditorApp({ init }: { init: EditorInit }) {
     });
     saverRef.current = saver;
 
-    // Mirror restore: a newer local copy than the server wins.
+    const host = new PreviewHost(frameRef.current, {
+      onCommit: applyCommit,
+      onReveal: (entry, rev) => {
+        const m = revlogRef.current.map(rev, entry.from, entry.to);
+        if (m && viewRef.current) reveal(viewRef.current, m.from, m.to);
+      },
+      onRevealBlock: (key, rev) => {
+        const range = host.blockRange(rev, key);
+        if (!range) return;
+        const m = revlogRef.current.map(rev, range.from, range.to);
+        if (m && viewRef.current) reveal(viewRef.current, m.from, m.to);
+      },
+    });
+    previewHostRef.current = host;
+
     let startDoc = init.source;
-    const mirror = readMirror(init.uid);
+    const mirror = init.local ? null : readMirror(init.uid);
     if (mirror && mirror.text !== init.source && mirror.at > Date.parse(init.updatedAt)) {
       startDoc = mirror.text;
     }
     sourceRef.current = startDoc;
 
     const view = createEditor({
-      parent: hostRef.current,
+      parent: hostElRef.current,
       doc: startDoc,
       onChange: (doc) => {
         sourceRef.current = doc;
-        const t = normalizeTemplate(parseTemplateLine(doc));
-        setTemplateId(t);
+        setTemplateId(normalizeTemplate(parseTemplateLine(doc)));
         scheduleRender(doc);
-        saver.schedule(doc, t);
+        saver.schedule(doc, normalizeTemplate(parseTemplateLine(doc)));
+      },
+      onDocChanged: (changes: ChangeSet) => {
+        revlogRef.current.push(changes);
       },
       onBlur: () => saver.flush(),
     });
     viewRef.current = view;
 
-    // first render + save if restored from mirror
-    rerender(startDoc);
     setTemplateId(normalizeTemplate(parseTemplateLine(startDoc)));
+    renderNow(startDoc);
     if (startDoc !== init.source) saver.schedule(startDoc, normalizeTemplate(parseTemplateLine(startDoc)));
 
     const onPageHide = () => saver.flush();
@@ -125,17 +235,36 @@ export function EditorApp({ init }: { init: EditorInit }) {
         e.returnValue = "";
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && (e.key === "e" || e.key === "E")) {
+        e.preventDefault();
+        toggleEdit();
+      }
+    };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("keydown", onKey);
 
     return () => {
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("keydown", onKey);
+      host.destroy();
       view.destroy();
       viewRef.current = null;
+      previewHostRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function toggleEdit() {
+    setEditMode((prev) => {
+      const next = !prev;
+      editModeRef.current = next;
+      previewHostRef.current?.setMode(next, pausedRef.current);
+      return next;
+    });
+  }
 
   const replaceDoc = useCallback((text: string) => {
     const view = viewRef.current;
@@ -145,11 +274,7 @@ export function EditorApp({ init }: { init: EditorInit }) {
 
   async function loadLatest() {
     const supabase = browserClient();
-    const { data } = await supabase
-      .from("portfolios")
-      .select("source, version")
-      .eq("id", init.id)
-      .single();
+    const { data } = await supabase.from("portfolios").select("source, version").eq("id", init.id).single();
     if (data) {
       replaceDoc(data.source);
       saverRef.current?.resolveLoadLatest(data.version);
@@ -159,11 +284,7 @@ export function EditorApp({ init }: { init: EditorInit }) {
   }
   async function keepMine() {
     const supabase = browserClient();
-    const { data } = await supabase
-      .from("portfolios")
-      .select("version")
-      .eq("id", init.id)
-      .single();
+    const { data } = await supabase.from("portfolios").select("version").eq("id", init.id).single();
     if (data) {
       saverRef.current?.resolveKeepMine(data.version);
       setConflict(false);
@@ -213,8 +334,16 @@ export function EditorApp({ init }: { init: EditorInit }) {
   const pubState: "no" | "published" | "changes" =
     publishedVersion == null ? "no" : publishedVersion === version ? "published" : "changes";
   const pubLabel = pubState === "no" ? "Not published" : pubState === "published" ? "Published" : "Unpublished changes";
-
   const tplName = TEMPLATE_META[templateId]?.name ?? "Minimal Developer";
+  const errorCount = warnings.length;
+
+  function revealWarning(w: Warning) {
+    const view = viewRef.current;
+    if (!view) return;
+    const line = Math.min(Math.max(1, w.line), view.state.doc.lines);
+    const l = view.state.doc.line(line);
+    reveal(view, w.from ?? l.from, w.to ?? l.to);
+  }
 
   return (
     <div className={styles.app}>
@@ -225,26 +354,21 @@ export function EditorApp({ init }: { init: EditorInit }) {
           {isImplemented(templateId as never) ? "" : " (preview)"}
         </span>
         <div className={styles.tabs} role="tablist">
-          <button
-            className={styles.tab}
-            role="tab"
-            aria-selected={tab === "source"}
-            onClick={() => setTab("source")}
-          >
+          <button className={styles.tab} role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
             Source
           </button>
-          <button
-            className={styles.tab}
-            role="tab"
-            aria-selected={tab === "preview"}
-            onClick={() => setTab("preview")}
-          >
+          <button className={styles.tab} role="tab" aria-selected={tab === "preview"} onClick={() => setTab("preview")}>
             Preview
           </button>
         </div>
         <span className={styles.spacer} />
-        <span className={styles.status} data-s={status} role="status" aria-live="polite"
-          title={statusAt ? new Date(statusAt).toLocaleTimeString() : undefined}>
+        <span
+          className={styles.status}
+          data-s={status}
+          role="status"
+          aria-live="polite"
+          title={statusAt ? new Date(statusAt).toLocaleTimeString() : undefined}
+        >
           {statusText(status)}
         </span>
         <span className={styles.badge} data-p={pubState}>
@@ -292,15 +416,29 @@ export function EditorApp({ init }: { init: EditorInit }) {
 
       <div className={styles.split}>
         <div className={styles.source} data-tab={tab}>
-          <div ref={hostRef} className={styles.cmHost} />
+          <div ref={hostElRef} className={styles.cmHost} />
+          {errorCount > 0 && (
+            <div className={styles.warnbar}>
+              <button className={styles.warnToggle} onClick={() => setWarnOpen((v) => !v)} aria-expanded={warnOpen}>
+                {warnOpen ? "▾" : "▸"} {errorCount} {errorCount === 1 ? "warning" : "warnings"}
+              </button>
+              {warnOpen && (
+                <ul className={styles.warnlist}>
+                  {warnings.map((w, i) => (
+                    <li key={i}>
+                      <span className={styles.warnLine}>L{w.line}</span>
+                      <span className={styles.warnMsg}>{w.message}</span>
+                      <button className={styles.warnGo} onClick={() => revealWarning(w)}>
+                        Go
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
-        <button
-          className={styles.divider}
-          aria-label="Resize panes"
-          role="separator"
-          aria-orientation="vertical"
-          tabIndex={0}
-        />
+        <button className={styles.divider} aria-label="Resize panes" role="separator" aria-orientation="vertical" tabIndex={0} />
         <div className={styles.preview} data-tab={tab}>
           <div className={styles.previewHead}>
             <span>Preview</span>
@@ -310,6 +448,14 @@ export function EditorApp({ init }: { init: EditorInit }) {
             </button>
             <button className={styles.tab} aria-pressed={device === "phone"} onClick={() => setDevice("phone")}>
               Phone
+            </button>
+            <button
+              className={styles.tab}
+              aria-pressed={editMode}
+              onClick={toggleEdit}
+              title="Toggle click-to-edit (Alt+E)"
+            >
+              {editMode ? "Edit" : "Interact"}
             </button>
           </div>
           {paused && (
@@ -327,6 +473,12 @@ export function EditorApp({ init }: { init: EditorInit }) {
           </div>
         </div>
       </div>
+
+      {toast && (
+        <div className={styles.toast} role="status">
+          {toast}
+        </div>
+      )}
 
       {pubOpen && (
         <PublishDialog
@@ -453,7 +605,13 @@ function PublishDialog({
 
   return (
     <div className={styles.dialogBackdrop} onClick={onClose}>
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="Choose your address" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Choose your address"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2>Choose your address</h2>
         <div className={styles.urlRow}>
           <span>{siteUrl.replace(/^https?:\/\//, "")}/</span>

@@ -10,6 +10,7 @@ export interface SaverOpts {
   uid: string;
   version: number;
   onStatus: (status: SaveStatus, at?: number) => void;
+  local?: boolean; // dev harness: mirror only, never hit the network
 }
 
 const MAX_BYTES = 262144;
@@ -25,6 +26,7 @@ export class Saver {
   private current = "";
   private currentTemplate = "minimal";
   private lastSavedAt = 0;
+  private local: boolean;
   conflict = false;
 
   constructor(o: SaverOpts) {
@@ -32,6 +34,7 @@ export class Saver {
     this.uid = o.uid;
     this.baseVersion = o.version;
     this.onStatus = o.onStatus;
+    this.local = !!o.local;
   }
 
   get version() {
@@ -67,6 +70,13 @@ export class Saver {
     if (!this.dirty || this.inFlight || this.conflict) return;
     if (byteLength(this.current) > MAX_BYTES) {
       this.onStatus("toolarge");
+      return;
+    }
+    if (this.local) {
+      this.dirty = false;
+      this.mirror(this.current);
+      this.lastSavedAt = Date.now();
+      this.onStatus("saved", this.lastSavedAt);
       return;
     }
     this.inFlight = true;

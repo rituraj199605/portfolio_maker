@@ -5,10 +5,12 @@ import type { EntryDates, Img, InlineNode, Txt } from "../core/model/types";
 import { raw, esc, attr, type Safe, html } from "../core/render/html";
 import { safeUrl } from "../core/render/urls";
 
-/** data-pm attribute for click-to-edit (preview mode only). */
-export function pm(t: Txt | { src?: { id: number } } | undefined, ctx: RenderContext): Safe {
+/** data-pm attribute for click-to-edit (preview mode only).
+ *  Editable kinds get data-pm (edit in place); 'jump' gets data-pm-jump (reveal). */
+export function pm(t: { src?: { id: number; kind?: string } } | undefined, ctx: RenderContext): Safe {
   if (ctx.mode !== "preview" || !t?.src) return raw("");
-  return raw(` data-pm="${t.src.id}"`);
+  const attrName = t.src.kind === "jump" ? "data-pm-jump" : "data-pm";
+  return raw(` ${attrName}="${t.src.id}"`);
 }
 
 export function pmBlock(id: string, ctx: RenderContext): Safe {

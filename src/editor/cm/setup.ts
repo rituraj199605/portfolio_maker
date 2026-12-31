@@ -1,6 +1,6 @@
 // src/editor/cm/setup.ts — CodeMirror 6 editor for the portfolio source. S-ED-1.
 
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, type Extension, type ChangeSet } from "@codemirror/state";
 import {
   EditorView,
   lineNumbers,
@@ -13,13 +13,16 @@ import { history, historyKeymap, defaultKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
 import { searchKeymap, highlightSelectionMatches, search } from "@codemirror/search";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { lintGutter } from "@codemirror/lint";
 import { markdown } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
+import { flashExtension } from "./flash";
 
 export interface CreateEditorArgs {
   parent: HTMLElement;
   doc: string;
   onChange: (doc: string) => void;
+  onDocChanged?: (changes: ChangeSet) => void;
   onBlur?: () => void;
   ariaLabel?: string;
 }
@@ -49,7 +52,7 @@ const theme = EditorView.theme({
   ".cm-pm-flash": { backgroundColor: "var(--accent-soft)" },
 });
 
-export function createEditor({ parent, doc, onChange, onBlur, ariaLabel }: CreateEditorArgs) {
+export function createEditor({ parent, doc, onChange, onDocChanged, onBlur, ariaLabel }: CreateEditorArgs) {
   const extensions: Extension[] = [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -62,6 +65,8 @@ export function createEditor({ parent, doc, onChange, onBlur, ariaLabel }: Creat
     search({ top: true }),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     yamlFrontmatter({ content: markdown() }),
+    lintGutter(),
+    flashExtension,
     EditorView.lineWrapping,
     keymap.of([
       ...closeBracketsKeymap,
@@ -72,7 +77,10 @@ export function createEditor({ parent, doc, onChange, onBlur, ariaLabel }: Creat
     ]),
     theme,
     EditorView.updateListener.of((v) => {
-      if (v.docChanged) onChange(v.state.doc.toString());
+      if (v.docChanged) {
+        onDocChanged?.(v.changes);
+        onChange(v.state.doc.toString());
+      }
     }),
     EditorView.domEventHandlers({
       blur: () => {

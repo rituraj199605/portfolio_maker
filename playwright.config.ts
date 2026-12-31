@@ -25,7 +25,8 @@ export default defineConfig({
     : {
         command: "npm run build && npm run start",
         url: BASE,
-        timeout: 180_000,
+        timeout: 240_000,
         reuseExistingServer: !process.env.CI,
+        env: { PORT, PM_ENABLE_HARNESS: "1" },
       },
 });

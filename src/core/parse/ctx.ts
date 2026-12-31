@@ -49,7 +49,7 @@ export class ParseContext {
     const id = this.srcmap.length;
     const raw = this.source.slice(from, to);
     this.srcmap.push({ id, from, to, kind, path, raw, value, tokens });
-    return { id };
+    return { id, kind };
   }
 
   /** A 'jump' src that points at a location (click reveals the source). */

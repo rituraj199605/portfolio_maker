@@ -13,6 +13,7 @@ export type EditKind =
 
 export interface Src {
   id: number;
+  kind?: EditKind;
 } // index into SrcMap
 
 export interface SrcEntry {

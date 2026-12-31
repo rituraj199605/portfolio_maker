@@ -1,0 +1,43 @@
+/* Preview click-to-edit overlay (design-spec D.2). Injected only in preview mode. */
+html.pm-edit [data-pm]:hover {
+  outline: 1.5px dashed #6ea8fe;
+  outline-offset: 3px;
+  cursor: text;
+}
+html.pm-edit [data-pm-jump]:hover,
+html.pm-edit [data-pm-block]:hover {
+  outline: 1.5px dotted #6ea8fe;
+  outline-offset: 3px;
+  cursor: pointer;
+}
+html.pm-edit .pm-editing,
+html.pm-edit .pm-editing:hover {
+  outline: 2px solid #3a7afe !important;
+  outline-offset: 3px;
+  cursor: text;
+}
+html.pm-paused [data-pm],
+html.pm-paused [data-pm-jump],
+html.pm-paused [data-pm-block] {
+  cursor: not-allowed;
+}
+html.pm-flashing-target {
+  /* reserved */
+}
+.pm-flash {
+  animation: pm-flash 1.2s ease-out;
+}
+@keyframes pm-flash {
+  from {
+    background: rgba(110, 168, 254, 0.35);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (forced-colors: active) {
+  html.pm-edit [data-pm]:hover,
+  html.pm-edit .pm-editing {
+    outline-color: Highlight;
+  }
+}
