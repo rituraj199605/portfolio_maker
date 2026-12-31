@@ -4,15 +4,14 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { EditorView } from "@codemirror/view";
 import type { ChangeSet } from "@codemirror/state";
-import { isolateHistory } from "@codemirror/commands";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { EditorView as CMView } from "@codemirror/view";
-import { createEditor } from "./cm/setup";
-import { reveal, flashEffect } from "./cm/flash";
+import { createEditor, createEditorFromJSON, serializeState } from "./cm/setup";
+import { reveal } from "./cm/flash";
 import { renderPreview } from "./preview/build";
 import { PreviewHost, type CommitInput } from "./preview/host";
 import { RevLog } from "./doc/revlog";
-import { writeback } from "../core/writeback/writeback";
+import { EditorBus, type Envelope } from "./doc/bus";
+import { applyCommit as applyCommitToView } from "./doc/apply";
 import { Saver, readMirror, type SaveStatus } from "./save/autosave";
 import { browserClient } from "../lib/supabase/browser";
 import { localUsernameStatus, suggestUsername, type UsernameStatus } from "../core/model/username";
@@ -33,6 +32,7 @@ export interface EditorInit {
   updatedAt: string;
   siteUrl: string;
   local?: boolean; // dev harness: no DB, mirror-only save
+  sourcePath?: string; // route the Pop out window opens (default /editor/source)
 }
 
 export function EditorApp({ init }: { init: EditorInit }) {
@@ -48,6 +48,12 @@ export function EditorApp({ init }: { init: EditorInit }) {
   const sourceRef = useRef<string>(init.source);
   const editModeRef = useRef<boolean>(true);
   const pausedRef = useRef<boolean>(false);
+  const ownerRef = useRef<boolean>(true); // main starts as the docked owner
+  const busRef = useRef<EditorBus | null>(null);
+  const sourceWinRef = useRef<Window | null>(null);
+  const pendingCommits = useRef<Map<string, (ok: boolean) => void>>(new Map());
+  const editIdRef = useRef(0);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [statusAt, setStatusAt] = useState<number>();
@@ -61,6 +67,7 @@ export function EditorApp({ init }: { init: EditorInit }) {
   const [warnOpen, setWarnOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [editMode, setEditMode] = useState(true);
+  const [popped, setPopped] = useState(false);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [tab, setTab] = useState<"source" | "preview">("source");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -127,46 +134,77 @@ export function EditorApp({ init }: { init: EditorInit }) {
     [renderNow]
   );
 
-  // --- commit / reveal handlers (owner) ------------------------------------
-  const applyCommit = useCallback(
-    (input: CommitInput): boolean => {
-      const view = viewRef.current;
-      const log = revlogRef.current;
-      if (!view) return false;
-      const r = writeback(input.base, input.entry, input.value);
-      if ("error" in r) {
-        const m = log.map(input.rev, input.entry.from, input.entry.to);
-        if (m) reveal(view, m.from, m.to);
-        showToast("Couldn't write that safely; edit it in the source.");
-        return false;
+  const editorArgs = useCallback(
+    () => ({
+      onChange: (doc: string) => {
+        sourceRef.current = doc;
+        setTemplateId(normalizeTemplate(parseTemplateLine(doc)));
+        scheduleRender(doc);
+        saverRef.current?.schedule(doc, normalizeTemplate(parseTemplateLine(doc)));
+      },
+      onDocChanged: (changes: ChangeSet) => revlogRef.current.push(changes),
+      onBlur: () => saverRef.current?.flush(),
+    }),
+    [scheduleRender]
+  );
+
+  // Replica render (popped): render the owner's broadcast text without a local CM.
+  const renderReplica = useCallback(
+    (rev: number, text: string) => {
+      const host = previewHostRef.current;
+      if (!host) return;
+      sourceRef.current = text;
+      setTemplateId(normalizeTemplate(parseTemplateLine(text)));
+      const res = renderPreview(text, origin, init.updatedAt);
+      if (!res.ok) {
+        pausedRef.current = true;
+        setPaused({ line: res.yamlError!.line, message: res.yamlError!.message });
+        host.setMode(editModeRef.current, true);
+        return;
       }
-      const mapped = log.map(input.rev, r.from, r.to);
-      if (!mapped || view.state.doc.sliceString(mapped.from, mapped.to) !== r.expected) {
-        showToast("The source changed while you were editing; nothing was overwritten.");
-        const m = log.map(input.rev, input.entry.from, input.entry.to);
-        if (m) reveal(view, m.from, m.to);
-        return false;
+      pausedRef.current = false;
+      setPaused(null);
+      setWarnings(res.warnings ?? []);
+      host.store({ rev, text, srcmap: res.srcmap!, blockMap: res.blockMap! });
+      if (res.template !== lastTemplateRef.current) {
+        lastTemplateRef.current = res.template!;
+        host.load(res.html!, rev);
+        host.setMode(editModeRef.current, false);
+      } else {
+        host.render(rev, res.body!, res.htmlAttrs!, res.bodyAttrs!);
       }
-      view.dispatch({
-        changes: { from: mapped.from, to: mapped.to, insert: r.insert },
-        annotations: isolateHistory.of("full"),
-        userEvent: "input.preview",
-        effects: [
-          CMView.scrollIntoView(mapped.from, { y: "center" }),
-          flashEffect.of({ from: mapped.from, to: mapped.from + r.insert.length }),
-        ],
+    },
+    [origin, init.updatedAt]
+  );
+
+  // --- commit routing: local (docked owner) or remote (popped replica) -----
+  const onFrameCommit = useCallback(
+    (input: CommitInput): boolean | Promise<boolean> => {
+      if (ownerRef.current && viewRef.current) {
+        return applyCommitToView(viewRef.current, revlogRef.current, input, showToast);
+      }
+      // Replica: forward the intent to the owner (pop-out) and await its result.
+      const bus = busRef.current;
+      if (!bus) return false;
+      const editId = `c${++editIdRef.current}`;
+      return new Promise<boolean>((res) => {
+        pendingCommits.current.set(editId, res);
+        bus.post("commit", { editId, rev: input.rev, id: input.entry.id, value: input.value });
+        setTimeout(() => {
+          if (pendingCommits.current.delete(editId)) res(false);
+        }, 4000);
       });
-      setTimeout(() => {
-        try {
-          viewRef.current?.dispatch({ effects: flashEffect.of(null) });
-        } catch {
-          /* gone */
-        }
-      }, 1200);
-      return true;
     },
     [showToast]
   );
+
+  const revealRange = useCallback((rev: number, from: number, to: number) => {
+    if (ownerRef.current && viewRef.current) {
+      const m = revlogRef.current.map(rev, from, to);
+      if (m) reveal(viewRef.current, m.from, m.to);
+    }
+    // In replica mode the owning window (pop-out) handles reveal via the bus.
+  }, []);
 
   // Mount CodeMirror + preview host + saver once.
   useEffect(() => {
@@ -187,16 +225,15 @@ export function EditorApp({ init }: { init: EditorInit }) {
     saverRef.current = saver;
 
     const host = new PreviewHost(frameRef.current, {
-      onCommit: applyCommit,
+      onCommit: onFrameCommit,
       onReveal: (entry, rev) => {
-        const m = revlogRef.current.map(rev, entry.from, entry.to);
-        if (m && viewRef.current) reveal(viewRef.current, m.from, m.to);
+        if (ownerRef.current) revealRange(rev, entry.from, entry.to);
+        else busRef.current?.post("reveal", { rev, id: entry.id });
       },
       onRevealBlock: (key, rev) => {
+        if (!ownerRef.current) return;
         const range = host.blockRange(rev, key);
-        if (!range) return;
-        const m = revlogRef.current.map(rev, range.from, range.to);
-        if (m && viewRef.current) reveal(viewRef.current, m.from, m.to);
+        if (range) revealRange(rev, range.from, range.to);
       },
     });
     previewHostRef.current = host;
@@ -208,20 +245,7 @@ export function EditorApp({ init }: { init: EditorInit }) {
     }
     sourceRef.current = startDoc;
 
-    const view = createEditor({
-      parent: hostElRef.current,
-      doc: startDoc,
-      onChange: (doc) => {
-        sourceRef.current = doc;
-        setTemplateId(normalizeTemplate(parseTemplateLine(doc)));
-        scheduleRender(doc);
-        saver.schedule(doc, normalizeTemplate(parseTemplateLine(doc)));
-      },
-      onDocChanged: (changes: ChangeSet) => {
-        revlogRef.current.push(changes);
-      },
-      onBlur: () => saver.flush(),
-    });
+    const view = createEditor({ parent: hostElRef.current, doc: startDoc, ...editorArgs() });
     viewRef.current = view;
 
     setTemplateId(normalizeTemplate(parseTemplateLine(startDoc)));
@@ -256,6 +280,148 @@ export function EditorApp({ init }: { init: EditorInit }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // --- pop-out ownership protocol (bus) ------------------------------------
+  const becomeOwnerFromState = useCallback(
+    (state: unknown, rev: number, version: number) => {
+      if (!hostElRef.current) return;
+      if (renderTimer.current) clearTimeout(renderTimer.current);
+      viewRef.current?.destroy();
+      const view = createEditorFromJSON(state, hostElRef.current, editorArgs());
+      viewRef.current = view;
+      revlogRef.current = new RevLog(rev);
+      ownerRef.current = true;
+      setPopped(false);
+      lastTemplateRef.current = "";
+      saverRef.current?.resolveLoadLatest(version);
+      renderNow(view.state.doc.toString());
+    },
+    [editorArgs, renderNow]
+  );
+
+  const becomeOwnerFromText = useCallback(
+    (text: string, version: number) => {
+      if (!hostElRef.current) return;
+      if (renderTimer.current) clearTimeout(renderTimer.current);
+      viewRef.current?.destroy();
+      const view = createEditor({ parent: hostElRef.current, doc: text, ...editorArgs() });
+      viewRef.current = view;
+      revlogRef.current = new RevLog(0);
+      ownerRef.current = true;
+      setPopped(false);
+      lastTemplateRef.current = "";
+      saverRef.current?.resolveLoadLatest(version);
+      saverRef.current?.schedule(text, normalizeTemplate(parseTemplateLine(text)));
+      renderNow(text);
+    },
+    [editorArgs, renderNow]
+  );
+
+  useEffect(() => {
+    const bus = new EditorBus(init.id, handle);
+    busRef.current = bus;
+    bus.post("hello", { role: "main" });
+
+    function handle(env: Envelope) {
+      switch (env.type) {
+        case "hello":
+          if (env.role === "source" && ownerRef.current && viewRef.current) {
+            bus.setEpoch(bus.getEpoch() + 1);
+            bus.post("handoff", {
+              state: serializeState(viewRef.current),
+              rev: revlogRef.current.rev,
+              version: saverRef.current?.version ?? init.version,
+              source: viewRef.current.state.doc.toString(),
+            });
+          }
+          break;
+        case "owner-here":
+          if (ownerRef.current && !sourceWinRef.current) {
+            ownerRef.current = false;
+            setPopped(true);
+            if (renderTimer.current) clearTimeout(renderTimer.current);
+            viewRef.current?.destroy();
+            viewRef.current = null;
+            renderReplica(Number(env.rev), String(env.text));
+          }
+          break;
+        case "handoff-ack":
+          ownerRef.current = false;
+          setPopped(true);
+          if (renderTimer.current) clearTimeout(renderTimer.current);
+          viewRef.current?.destroy();
+          viewRef.current = null;
+          break;
+        case "doc":
+          if (!ownerRef.current) renderReplica(Number(env.rev), String(env.text));
+          break;
+        case "status":
+          if (!ownerRef.current && typeof env.save === "string") setStatus(env.save as SaveStatus);
+          break;
+        case "commit-result": {
+          const res = pendingCommits.current.get(String(env.editId));
+          if (res) {
+            pendingCommits.current.delete(String(env.editId));
+            res(!!env.ok);
+          }
+          break;
+        }
+        case "dock":
+          becomeOwnerFromState(env.state, Number(env.rev), Number(env.version));
+          sourceWinRef.current = null;
+          if (pollRef.current) clearInterval(pollRef.current);
+          break;
+        case "bye":
+          if (!ownerRef.current) {
+            setTimeout(() => {
+              if (!ownerRef.current) {
+                becomeOwnerFromText(sourceRef.current, saverRef.current?.version ?? init.version);
+                showToast("Editor window closed; your text is safe.");
+              }
+            }, 300);
+          }
+          break;
+      }
+    }
+
+    const onPageHide = () => bus.post("bye");
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (pollRef.current) clearInterval(pollRef.current);
+      bus.close();
+      busRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function popOut() {
+    if (popped) return;
+    if (sourceWinRef.current && !sourceWinRef.current.closed) {
+      sourceWinRef.current.focus();
+      return;
+    }
+    const w = window.open(init.sourcePath ?? "/editor/source", "pm-source", "popup,width=760,height=940");
+    if (!w) {
+      showToast("Your browser blocked the pop-out. Allow pop-ups for this site (the icon in the address bar), then try again.");
+      return;
+    }
+    sourceWinRef.current = w;
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(() => {
+      if (sourceWinRef.current?.closed && !ownerRef.current) {
+        clearInterval(pollRef.current!);
+        becomeOwnerFromText(sourceRef.current, saverRef.current?.version ?? init.version);
+        showToast("Editor window closed; your text is safe.");
+        sourceWinRef.current = null;
+      }
+    }, 1000);
+  }
+
+  function dockFromMain() {
+    busRef.current?.post("dock-request");
+    sourceWinRef.current?.focus();
+  }
 
   function toggleEdit() {
     setEditMode((prev) => {
@@ -353,6 +519,9 @@ export function EditorApp({ init }: { init: EditorInit }) {
           {tplName}
           {isImplemented(templateId as never) ? "" : " (preview)"}
         </span>
+        <Button variant="ghost" className={styles.popBtn} onClick={popped ? dockFromMain : popOut}>
+          {popped ? "Dock editor" : "Pop out"}
+        </Button>
         <div className={styles.tabs} role="tablist">
           <button className={styles.tab} role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
             Source
@@ -414,9 +583,17 @@ export function EditorApp({ init }: { init: EditorInit }) {
         </div>
       )}
 
-      <div className={styles.split}>
+      <div className={styles.split} data-popped={popped}>
         <div className={styles.source} data-tab={tab}>
           <div ref={hostElRef} className={styles.cmHost} />
+          {popped && (
+            <div className={styles.poppedOverlay}>
+              <p>Editing in the pop-out window.</p>
+              <Button variant="secondary" onClick={dockFromMain}>
+                Dock editor
+              </Button>
+            </div>
+          )}
           {errorCount > 0 && (
             <div className={styles.warnbar}>
               <button className={styles.warnToggle} onClick={() => setWarnOpen((v) => !v)} aria-expanded={warnOpen}>

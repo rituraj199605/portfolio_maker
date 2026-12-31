@@ -13,7 +13,7 @@ export interface CommitInput {
 }
 export interface HostHandlers {
   onReady?: () => void;
-  onCommit: (input: CommitInput) => boolean; // true = applied
+  onCommit: (input: CommitInput) => boolean | Promise<boolean>; // true = applied
   onReveal: (entry: SrcEntry, rev: number) => void;
   onRevealBlock: (key: string, rev: number) => void;
   onScroll?: (y: number) => void;
@@ -112,11 +112,13 @@ export class PreviewHost {
         const id = Number(msg.id);
         const state = this.revs.get(rev);
         const entry = state?.srcmap[id];
-        let ok = false;
-        if (state && entry) {
-          ok = this.handlers.onCommit({ entry, base: state.text, value: String(msg.value), rev });
+        if (!state || !entry) {
+          this.postToFrame({ type: "pm:commit-result", ok: false, id });
+          break;
         }
-        this.postToFrame({ type: "pm:commit-result", ok, id });
+        Promise.resolve(this.handlers.onCommit({ entry, base: state.text, value: String(msg.value), rev }))
+          .then((ok) => this.postToFrame({ type: "pm:commit-result", ok, id }))
+          .catch(() => this.postToFrame({ type: "pm:commit-result", ok: false, id }));
         break;
       }
       case "pm:reveal": {

@@ -63,6 +63,31 @@
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+.split[data-popped="true"] {
+  grid-template-columns: 0 0 1fr;
+}
+.poppedOverlay {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  text-align: center;
+  padding: var(--s-5);
+  color: var(--text-2);
+}
+.popBtn {
+  font-size: 13px;
+}
+@media (max-width: 767px) {
+  .popBtn {
+    display: none;
+  }
 }
 .cmHost {
   flex: 1;

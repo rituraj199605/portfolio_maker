@@ -9,7 +9,7 @@ import {
   drawSelection,
   keymap,
 } from "@codemirror/view";
-import { history, historyKeymap, defaultKeymap, indentWithTab } from "@codemirror/commands";
+import { history, historyKeymap, historyField, defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
 import { searchKeymap, highlightSelectionMatches, search } from "@codemirror/search";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
@@ -52,7 +52,7 @@ const theme = EditorView.theme({
   ".cm-pm-flash": { backgroundColor: "var(--accent-soft)" },
 });
 
-export function createEditor({ parent, doc, onChange, onDocChanged, onBlur, ariaLabel }: CreateEditorArgs) {
+function buildExtensions({ onChange, onDocChanged, onBlur, ariaLabel }: Omit<CreateEditorArgs, "parent" | "doc">): Extension[] {
   const extensions: Extension[] = [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -94,10 +94,26 @@ export function createEditor({ parent, doc, onChange, onDocChanged, onBlur, aria
       "aria-multiline": "true",
     }),
   ];
+  return extensions;
+}
 
-  const view = new EditorView({
-    state: EditorState.create({ doc, extensions }),
-    parent,
-  });
-  return view;
+export function createEditor({ parent, doc, ...rest }: CreateEditorArgs) {
+  const extensions = buildExtensions(rest);
+  return new EditorView({ state: EditorState.create({ doc, extensions }), parent });
+}
+
+/** Rebuild a view from a serialized EditorState JSON (history preserved). E.3. */
+export function createEditorFromJSON(
+  json: unknown,
+  parent: HTMLElement,
+  args: Omit<CreateEditorArgs, "parent" | "doc">
+): EditorView {
+  const extensions = buildExtensions(args);
+  const state = EditorState.fromJSON(json as Parameters<typeof EditorState.fromJSON>[0], { extensions }, { history: historyField });
+  return new EditorView({ state, parent });
+}
+
+/** Serialize a view's state (doc + selection + undo history) for handoff. */
+export function serializeState(view: EditorView): unknown {
+  return view.state.toJSON({ history: historyField });
 }

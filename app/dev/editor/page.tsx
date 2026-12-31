@@ -23,6 +23,7 @@ export default function DevEditorPage() {
     updatedAt: new Date(0).toISOString(),
     siteUrl: "http://localhost:3100",
     local: true,
+    sourcePath: "/dev/editor/source",
   };
   return <EditorApp init={init} />;
 }
