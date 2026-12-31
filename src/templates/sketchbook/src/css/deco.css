@@ -1,0 +1,177 @@
+/* ============================================================
+   deco.css — scrapbook decorations: tape, frames, stickers,
+   notes, annotations, doodles, highlight; the insert dialog;
+   and the arrival choreography + micro-interactions
+   ============================================================ */
+
+/* ---------- decoration positioning helpers ---------- */
+.c-deco { position: absolute; z-index: 6; }
+.c-deco--sticker-0 { top: 2cqi; right: 4cqi; }
+.c-deco--sticker-1 { top: 1cqi; left: 2cqi; }
+.c-deco--sticker-2 { bottom: 10cqi; right: 6cqi; }
+.c-deco--note { margin-top: 1em; }
+.c-deco--stamp { position: static; display: inline-block; align-self: flex-start; margin: .8em 0 .2em; }
+.c-deco--anno-0 { bottom: 14cqi; left: 4cqi; max-width: 40%; }
+.c-deco--anno-1 { top: 30cqi; right: 4cqi; max-width: 36%; }
+.c-deco--anno-2 { bottom: 4cqi; left: 30cqi; max-width: 34%; }
+
+/* ---------- frames ----------
+   Every frame is sized by --fw (its width); borders, tape and captions are
+   derived from it, so a small print keeps the proportions of a large one. */
+:where(.c-frame) { --fw: 40cqi; position: relative; }
+.c-frame { width: var(--fw); max-width: 100%; margin: 0; box-sizing: border-box;
+  transform: rotate(var(--r, 0deg));
+  transition: transform .22s var(--ease-out-back), box-shadow .22s var(--ease-out);
+}
+.c-frame__media { display: block; width: 100%; }
+.c-frame:hover, .c-frame:focus-within { transform: translateY(-3px) rotate(calc(var(--r, 0deg) * .5)); }
+.c-page .c-media__img { transition-duration: 220ms; }
+
+/* ---------- tape: a translucent strip with pinked ends ---------- */
+.c-tape {
+  position: absolute; top: calc(var(--fw, 40cqi) * -.055); left: 50%;
+  width: calc(var(--fw, 40cqi) * .3); height: calc(var(--fw, 40cqi) * .1); min-width: 44px; min-height: 14px;
+  transform: translateX(-50%) rotate(var(--r, -2deg));
+  background: linear-gradient(180deg, rgb(255 255 255 / .28), rgb(255 255 255 / 0) 45%), var(--tape-mustard);
+  opacity: .86; z-index: 7; pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 96.5% 17%, 100% 34%, 96.5% 50%, 100% 67%, 96.5% 84%, 100% 100%, 0 100%, 3.5% 84%, 0 67%, 3.5% 50%, 0 34%, 3.5% 17%);
+}
+.c-tape--mint { background-color: var(--tape-mint); }
+.c-tape--pink { background-color: var(--tape-pink); }
+.c-tape--mustard { background-color: var(--tape-mustard); }
+.c-tape--kraft { background-color: var(--tape-kraft); }
+.c-tape--br { top: auto; bottom: calc(var(--fw, 40cqi) * -.05); left: auto; right: 8%; transform: rotate(-38deg); width: calc(var(--fw, 40cqi) * .22); }
+@media (forced-colors: active) { .c-tape { display: none; } }
+
+/* polaroid */
+.c-frame--polaroid { background: #fdfcf8; padding: calc(var(--fw) * .06) calc(var(--fw) * .06) calc(var(--fw) * .2); box-shadow: var(--shadow-paper); }
+.c-frame--polaroid:hover { box-shadow: var(--shadow-lift); }
+.c-frame--polaroid .c-frame__caption {
+  position: absolute; left: 0; right: 0; bottom: calc(var(--fw) * .045); margin: 0; text-align: center;
+  font-family: var(--font-hand); font-size: clamp(.8rem, calc(var(--fw) * .085), 1.5rem); line-height: 1; color: #3a362f;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6%;
+}
+
+/* tape frame */
+.c-frame--tape { background: #fdfcf8; padding: calc(var(--fw) * .035); box-shadow: var(--shadow-paper); }
+.c-frame--tape:hover { box-shadow: var(--shadow-lift); }
+.c-frame__caption { font-family: var(--font-hand); font-size: clamp(.8rem, calc(var(--fw) * .06), 1.25rem); line-height: 1.1; color: #5C564B; margin-top: .35em; }
+
+/* pin */
+.c-frame--pin { background: #fdfcf8; padding: calc(var(--fw) * .05); box-shadow: var(--shadow-paper); }
+.c-frame--pin:hover { box-shadow: var(--shadow-lift); }
+.c-pin { position: absolute; top: calc(var(--fw) * -.07); left: 50%; transform: translateX(-50%); width: calc(var(--fw) * .14); min-width: 18px; z-index: 8; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .3)); }
+.c-pin__svg { display: block; width: 100%; height: auto; }
+.c-frame--pin:hover .c-pin { animation: pin-bounce 300ms var(--ease-pop); }
+@keyframes pin-bounce { 50% { transform: translateX(-50%) translateY(-2px); } }
+
+/* clip */
+.c-frame--clip { background: #fdfcf8; padding: calc(var(--fw) * .05); box-shadow: var(--shadow-paper); }
+.c-clip { position: absolute; top: calc(var(--fw) * -.12); left: 14%; width: calc(var(--fw) * .13); min-width: 16px; z-index: 8; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .3)); }
+.c-clip__svg { display: block; width: 100%; height: auto; }
+
+/* device */
+.c-frame--device { position: relative; padding: 0; }
+.c-frame--device .c-frame__media { position: relative; z-index: 1; border-radius: 10%/5%; overflow: hidden; width: auto; }
+.c-frame--device-phone .c-frame__media { margin: 7% 15%; border-radius: 12%/6%; }
+.c-frame--device-browser .c-frame__media { margin: 14% 4% 4%; }
+.c-device__ink { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+
+/* ---------- stickers ---------- */
+.c-sticker { display: inline-flex; align-items: center; justify-content: center; transform: rotate(var(--r, 0deg)); }
+.c-sticker__text { display: inline-block; }
+.c-sticker--circle {
+  flex: none; box-sizing: border-box; width: 12.5cqi; height: 12.5cqi; min-width: 48px; min-height: 48px; padding: .8cqi; border-radius: 50%;
+  background: var(--tape-mustard); color: #2a2622; font-family: var(--font-type); font-size: var(--pg-label); font-weight: 700; line-height: 1.1; text-align: center;
+  box-shadow: var(--shadow-paper), inset 0 0 0 1.5px rgb(255 255 255 / .35);
+}
+.c-sticker--circle.c-sticker--mint { background: var(--tape-mint); }
+.c-sticker--circle.c-sticker--pink { background: var(--tape-pink); }
+.c-sticker--circle.c-sticker--kraft { background: var(--tape-kraft); }
+.c-sticker--label { background: #2a2622; color: #f3eee4; font-family: var(--font-type); font-size: var(--pg-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: .4em .75em; border-radius: 3px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .15), var(--shadow-paper); }
+.c-sticker--star { color: var(--accent); }
+.c-sticker--star .c-sticker__text { display: none; }
+.c-sticker--star::before { content: "★"; font-size: 2em; color: var(--tape-mustard); -webkit-text-stroke: 1px rgb(0 0 0 / .2); }
+.c-sticker--stamp { color: var(--accent); border: 2px double currentColor; border-radius: 4px; padding: .4em .7em; font-family: var(--font-type); font-size: var(--pg-label); font-weight: 700; letter-spacing: .08em; line-height: 1.3; text-transform: uppercase; opacity: .9; transform: rotate(var(--r, -6deg)); }
+
+/* ---------- sticky note ---------- */
+.c-note { display: inline-block; background: var(--note-yellow); color: #2a2622; font-family: var(--font-hand); font-size: var(--pg-hand); line-height: 1.2; padding: .7em .9em; max-width: 70%; transform: rotate(var(--r, -1.5deg)); box-shadow: 2px 3px 6px rgb(0 0 0 / .18); }
+.c-note__text { display: block; }
+
+/* ---------- annotation ---------- */
+.c-annotation { font-family: var(--font-hand); font-size: var(--pg-hand); color: var(--pencil); line-height: 1.15; }
+.c-annotation__text { display: block; }
+.c-annotation__arrow { display: block; width: 8cqi; height: 6cqi; color: var(--accent); margin-top: .1em; }
+
+/* ---------- doodles ---------- */
+.c-doodle { display: block; color: var(--pencil); flex: none; }
+:where(.c-page) :where(.c-doodle) { width: 12cqi; height: auto; }
+.c-doodle path { vector-effect: non-scaling-stroke; }
+/* the hand-drawn rule under a page title */
+.c-doodle--underline { width: min(44cqi, 70%); height: 2.2cqi; min-height: 8px; margin: .1em 0 .9em; }
+
+/* ---------- highlight ---------- */
+.c-highlight { background: linear-gradient(var(--highlighter), var(--highlighter)); background-size: 100% 55%; background-position: 0 85%; background-repeat: no-repeat; padding: 0 .05em; color: inherit; }
+
+/* ---------- signature stroke ---------- */
+.c-signature { font-family: var(--font-hand); }
+
+/* ============================================================
+   ARRIVAL CHOREOGRAPHY (first view only) — quick, never blocking
+   ============================================================ */
+/* doodles wipe in left-to-right (a clip, so stroke scaling cannot break it) */
+.c-page .is-doodle { clip-path: inset(-25% 100% -25% -25%); }
+.c-page.is-arrived .is-doodle { animation: wipe-in 420ms var(--ease-out) forwards; }
+.c-page.is-arrived .c-deco--anno-1 .is-doodle { animation-delay: 80ms; }
+.c-page.is-arrived .c-deco--anno-2 .is-doodle { animation-delay: 160ms; }
+@keyframes wipe-in { to { clip-path: inset(-25%); } }
+
+/* stickers pop */
+.c-page .is-sticker { transform: scale(.6) rotate(-12deg); opacity: 0; }
+.c-page.is-arrived .is-sticker { animation: sticker-pop 280ms var(--ease-out-back) forwards; }
+.c-page.is-arrived .c-deco--sticker-1.is-sticker { animation-delay: 60ms; }
+.c-page.is-arrived .c-deco--sticker-2.is-sticker { animation-delay: 120ms; }
+@keyframes sticker-pop { to { transform: scale(1) rotate(var(--r, 0deg)); opacity: 1; } }
+
+/* highlighter sweep */
+.c-page .c-highlight { background-size: 0% 55%; }
+.c-page.is-arrived .c-highlight { animation: hl-sweep 380ms var(--ease-out) 120ms forwards; }
+@keyframes hl-sweep { to { background-size: 100% 55%; } }
+
+/* no-anim / reduced motion: final state instantly */
+.c-page.no-anim .is-doodle { clip-path: none; animation: none; }
+.c-page.no-anim .is-sticker { transform: scale(1) rotate(var(--r,0deg)); opacity: 1; animation: none; }
+.c-page.no-anim .c-highlight { background-size: 100% 55%; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .is-doodle { clip-path: none !important; animation: none !important; }
+  .is-sticker { transform: scale(1) rotate(var(--r,0deg)) !important; opacity: 1 !important; animation: none !important; }
+  .c-highlight { background-size: 100% 55% !important; animation: none !important; }
+  .c-frame { transition: none; }
+}
+
+/* ============================================================
+   INSERT DIALOG (full notes)
+   ============================================================ */
+.c-insert { border: none; padding: 0; background: transparent; max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; }
+.c-insert::backdrop { background: color-mix(in srgb, var(--desk) 62%, transparent); backdrop-filter: blur(3px); }
+.c-insert[open] { display: grid; place-items: center; position: fixed; inset: 0; }
+.c-insert__panel {
+  position: relative; background: var(--paper); color: var(--ink);
+  width: min(760px, calc(100vw - 24px)); max-height: calc(100svh - 40px);
+  border-radius: 4px; box-shadow: var(--shadow-book);
+}
+.c-insert__tape { top: -14px; left: 50%; width: 120px; height: 32px; --r: -1.5deg; }
+.c-insert__close { position: absolute; top: 12px; right: 12px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; border: none; background: color-mix(in srgb, var(--paper) 80%, var(--ink)); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background-color .12s; }
+.c-insert__close:hover { background: color-mix(in srgb, var(--paper) 65%, var(--ink)); }
+.c-insert__scroll { overflow-y: auto; overscroll-behavior: contain; max-height: calc(100svh - 40px); padding: 2.75rem clamp(1.25rem, 5vw, 3rem) 2rem; border-radius: 4px; }
+.c-insert__meta { font-family: var(--font-type); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pencil); margin: 0; padding-right: 3rem; }
+.c-insert__title { font-family: var(--font-display); font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.05; margin: .15em 0 .35em; font-weight: 400; color: var(--ink); }
+.c-insert__title:focus-visible { outline: none; }
+.c-insert__summary { font-size: 1.12rem; line-height: 1.5; color: var(--ink); max-width: 60ch; }
+.c-insert__stickers { display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0; }
+.c-insert__stickers .c-sticker { font-size: .7rem; }
+.c-insert__body { margin-top: 1.4em; color: var(--ink); }
+.c-insert__links { display: flex; flex-wrap: wrap; gap: .6em; margin-top: 1.4em; }
+.c-insert__footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em; margin-top: 2em; padding-top: 1em; border-top: 1px dashed var(--paper-edge-dark); }
+.c-insert__back, .c-insert__next { background: none; border: none; font-family: var(--font-hand); font-size: 1.35rem; color: var(--accent); cursor: pointer; min-height: 44px; padding: 0 .2em; }
+.c-insert__back:hover, .c-insert__next:hover { text-decoration: underline; }

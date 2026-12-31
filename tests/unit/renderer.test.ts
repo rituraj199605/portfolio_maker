@@ -85,6 +85,23 @@ describe("U8 renderer", () => {
     });
   }
 
+  it("renders the Sketchbook: static baseline + inline CONTENT, no leakage", () => {
+    const d = docOf(SAMPLE); // template: sketchbook
+    expect(d.template).toBe("sketchbook");
+    const tpl = getTemplate("sketchbook");
+    const pub = buildDocument(d, tpl.render(d, ctx("public")), ctx("public"));
+    expect(pub).not.toMatch(/undefined|\[object /);
+    expect(pub).toContain("window.CONTENT=");
+    expect(pub).toContain('id="pm-ssr"'); // SSR baseline for crawlers/no-JS
+    expect((pub.match(/<h1/g) || []).length).toBe(1); // baseline h1
+    expect(pub).toContain("Alex Morgan");
+    expect(pub).not.toContain("window.__PM_SRC="); // public does not define the tag map
+    // preview injects the source-tag map + preview route
+    const prev = buildDocument(d, tpl.render(d, ctx("preview")), ctx("preview"));
+    expect(prev).toContain("window.__PM_SRC=");
+    expect(prev).toContain("__PM_PREVIEW");
+  });
+
   it("escapes </script> inside any embedded JSON", () => {
     const tricky = docOf("---\nname: \"</script><b>x\"\n---\nhi\n");
     tricky.template = "minimal";

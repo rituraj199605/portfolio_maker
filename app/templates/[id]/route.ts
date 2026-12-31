@@ -10,15 +10,16 @@ import { buildDocument } from "@/src/core/render/document";
 import { csp } from "@/src/core/render/csp";
 import type { RenderContext, TemplateId } from "@/src/templates/types";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 const IDS: TemplateId[] = ["sketchbook", "minimal", "bento", "editorial"];
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   const { id } = await params;
+  const open = new URL(req.url).searchParams.get("open");
   if (!IDS.includes(id as TemplateId) || !isImplemented(id as TemplateId)) {
     return new Response("Not found", { status: 404 });
   }
@@ -34,7 +35,14 @@ export async function GET(
   };
   const t = getTemplate(id as TemplateId);
   const out = t.render(r.doc, ctx);
-  const html = buildDocument(r.doc, out, ctx);
+  let html = buildDocument(r.doc, out, ctx);
+  if (open) {
+    // Open the Sketchbook to its contents spread for a finished capture (ignored by other templates).
+    html = html.replace(
+      "</head>",
+      `<script>window.__PM_PREVIEW={skipIntro:true,route:"#/contents"}</script></head>`
+    );
+  }
   return new Response(html, {
     status: 200,
     headers: {

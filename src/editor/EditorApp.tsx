@@ -115,7 +115,8 @@ export function EditorApp({ init }: { init: EditorInit }) {
       pushDiagnostics(res.warnings ?? []);
       host.store({ rev, text: src, srcmap: res.srcmap!, blockMap: res.blockMap! });
       const tpl = res.template!;
-      if (tpl !== lastTemplateRef.current) {
+      const reload = TEMPLATE_META[tpl]?.previewStrategy === "reload";
+      if (tpl !== lastTemplateRef.current || reload) {
         lastTemplateRef.current = tpl;
         host.load(res.html!, rev);
         host.setMode(editModeRef.current, false);
@@ -166,7 +167,8 @@ export function EditorApp({ init }: { init: EditorInit }) {
       setPaused(null);
       setWarnings(res.warnings ?? []);
       host.store({ rev, text, srcmap: res.srcmap!, blockMap: res.blockMap! });
-      if (res.template !== lastTemplateRef.current) {
+      const reload = TEMPLATE_META[res.template!]?.previewStrategy === "reload";
+      if (res.template !== lastTemplateRef.current || reload) {
         lastTemplateRef.current = res.template!;
         host.load(res.html!, rev);
         host.setMode(editModeRef.current, false);

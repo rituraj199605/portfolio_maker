@@ -10,7 +10,7 @@ import { TEMPLATE_META, TEMPLATE_ORDER } from "@/src/templates/meta";
 import { Button } from "@/src/ui/Button";
 import styles from "./start.module.css";
 
-const IMPLEMENTED = new Set(["minimal", "bento", "editorial"]);
+const IMPLEMENTED = new Set(["minimal", "bento", "editorial", "sketchbook"]);
 
 export function StartGallery() {
   const router = useRouter();
@@ -39,8 +39,25 @@ export function StartGallery() {
         const ready = IMPLEMENTED.has(id);
         return (
           <article key={id} className={styles.card}>
-            <div className={styles.thumb} aria-hidden="true">
-              {t.name}
+            <div className={styles.thumb}>
+              {ready ? (
+                <iframe
+                  className={styles.thumbFrame}
+                  src={id === "sketchbook" ? `/templates/${id}?open=1` : `/templates/${id}`}
+                  title={`${t.name} preview`}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  loading="lazy"
+                  // @ts-expect-error inert is valid HTML
+                  inert=""
+                  sandbox="allow-scripts"
+                  scrolling="no"
+                />
+              ) : (
+                <span className={styles.thumbLabel} aria-hidden="true">
+                  {t.name}
+                </span>
+              )}
             </div>
             <h2>{t.name}</h2>
             <p>{t.description}</p>

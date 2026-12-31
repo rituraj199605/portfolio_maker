@@ -1,0 +1,181 @@
+/* ============================================================
+   tokens.css  -  design tokens only (design-spec section 5)
+   ============================================================ */
+@layer tokens, base, components;
+
+@layer tokens {
+  :root {
+    /* ---------- Color: light (default) ---------- */
+    --color-bg:          #F3EEE4; /* paper */
+    --color-surface:     #FBF8F2; /* cards, dialog */
+    --color-surface-2:   #ECE6DA; /* placeholders, chips */
+    --color-ink:         #1B1A17; /* text: 15.05:1 on bg, 16.42:1 on surface */
+    --color-ink-muted:   #5E584F; /* secondary text: 6.08:1 bg, 6.64:1 surface */
+    --color-line:        #8C8478; /* UI borders, input/chip outline: 3.19:1 bg */
+    --color-rule:        #D9D1C3; /* decorative hairlines only */
+    --color-accent:      #B8361F; /* vermilion: 5.07:1 bg, 5.53:1 surface */
+    --color-accent-ink:  #FFFFFF; /* text on accent: 5.86:1 */
+    --color-link:        #2F55C9; /* inline links + focus ring: 5.56:1 bg */
+    --color-focus:       var(--color-link);
+    --color-success:     #2E6B3A;
+    --color-danger:      #A32121;
+    --color-sticker-1:   #EBCB5A;
+    --color-sticker-2:   #B9CBEF;
+    --color-sticker-3:   #C5DDB0;
+    --color-ink-fixed:   #1B1A17; /* stays dark in both themes (sticker text) */
+    --color-scrim:       rgb(20 19 15 / 0.82);
+    --grain-opacity:     0.06;
+    color-scheme: light;
+
+    /* ---------- Typography ---------- */
+    --font-display: "Instrument Serif", "Iowan Old Style", "Times New Roman", serif;
+    --font-sans:    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-hand:    "Caveat", "Segoe Print", "Bradley Hand", cursive;
+    --font-mono:    ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    --step--1: clamp(0.83rem, 0.80rem + 0.15vw, 0.90rem);
+    --step-0:  clamp(1.00rem, 0.96rem + 0.20vw, 1.125rem);
+    --step-1:  clamp(1.20rem, 1.12rem + 0.40vw, 1.50rem);
+    --step-2:  clamp(1.44rem, 1.30rem + 0.70vw, 2.00rem);
+    --step-3:  clamp(1.73rem, 1.48rem + 1.20vw, 2.66rem);
+    --step-4:  clamp(2.07rem, 1.66rem + 2.00vw, 3.55rem);
+    --step-5:  clamp(2.49rem, 1.80rem + 3.40vw, 4.74rem);
+    --step-display: clamp(3.00rem, 1.90rem + 5.50vw, 7.50rem);
+
+    --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
+    --leading-tight: 1.05;
+    --leading-snug:  1.25;
+    --leading-body:  1.6;
+    --tracking-display: -0.02em;
+    --tracking-caps:     0.08em;
+    --measure: 66ch;
+
+    /* ---------- Spacing (4px base) ---------- */
+    --space-3xs: 0.25rem;
+    --space-2xs: 0.5rem;
+    --space-xs:  0.75rem;
+    --space-s:   1rem;
+    --space-m:   1.5rem;
+    --space-l:   2rem;
+    --space-xl:  3rem;
+    --space-2xl: 4rem;
+    --space-3xl: 6rem;
+    --space-4xl: 8rem;
+    --space-section: clamp(4rem, 2.5rem + 7vw, 9rem);
+    --gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+    --container: 80rem;
+    --header-h: 3.5rem;
+    --tap: 44px;
+
+    /* ---------- Radii & elevation ---------- */
+    --radius-s: 4px;  --radius-m: 10px;  --radius-l: 18px;  --radius-pill: 999px;
+    --shadow-1: 0 1px 2px rgb(27 26 23 / .06), 0 4px 12px rgb(27 26 23 / .06);
+    --shadow-2: 0 2px 4px rgb(27 26 23 / .08), 0 16px 40px rgb(27 26 23 / .12);
+    --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+
+    /* ---------- Motion ---------- */
+    --dur-1: 120ms;
+    --dur-2: 200ms;
+    --dur-3: 360ms;
+    --dur-4: 600ms;
+    --dur-intro: 900ms;
+    --stagger: 60ms;
+    --ease-out:    cubic-bezier(.22, 1, .36, 1);
+    --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+    --ease-pop:    cubic-bezier(.34, 1.56, .64, 1);
+    --press-scale: .98;
+
+    /* ---------- Z-index ---------- */
+    --z-base: 0; --z-raised: 10; --z-header: 100; --z-toast: 200; --z-dialog: 300; --z-skip: 400;
+  }
+
+  /* Dark: system preference unless the user has forced light */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --color-bg:         #14130F;
+      --color-surface:    #1F1D19;
+      --color-surface-2:  #2A2823;
+      --color-ink:        #EEE8DC;
+      --color-ink-muted:  #ADA597;
+      --color-line:       #77706A;
+      --color-rule:       #34312B;
+      --color-accent:     #FF8466;
+      --color-accent-ink: #14130F;
+      --color-link:       #8FA8FF;
+      --color-success:    #7FC48C;
+      --color-danger:     #FF8A80;
+      --color-scrim:      rgb(0 0 0 / 0.86);
+      --grain-opacity:    0.04;
+      --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+      --shadow-2: 0 16px 40px rgb(0 0 0 / .5);
+      color-scheme: dark;
+    }
+  }
+
+  /* ---------- Book tokens (design-spec 11.3) ---------- */
+  :root {
+    --desk: #E9E1D2;          --desk-vignette: rgb(60 40 20 / .18);
+    --paper: #F6EFDF;         --paper-edge: #E7DDC8;     --paper-edge-dark: #D3C7AE;
+    --ink: #1F1C17;           --pencil: #5C564B;
+    --rule: rgb(70 110 170 / .17);  --rule-margin: rgb(205 70 60 / .45);  --dot: rgb(60 50 40 / .28);
+    --cover-indigo: #2B3A5C;  --cover-oxblood: #5E2321;  --cover-olive: #47502F;
+    --band-vermilion: #D2452B; --band-mustard: #D9A93B; --band-black: #2A2622; --ribbon: #D9A93B;
+    --accent: #C8432A;
+    --highlighter: rgb(245 215 70 / .55);
+    --note-yellow: #F7E27A;
+    --tape-mint: #BFE0CF; --tape-pink: #F2C4C0; --tape-mustard: #E8C46A; --tape-kraft: #C9A77A;
+    --clip-metal: #9aa0a8;
+    --shadow-paper: 0 1px 1px rgb(0 0 0 / .12), 0 4px 10px rgb(0 0 0 / .10);
+    --shadow-lift:  0 6px 10px rgb(0 0 0 / .14), 0 18px 30px rgb(0 0 0 / .14);
+    --shadow-book:  0 30px 60px rgb(30 20 10 / .30), 0 8px 16px rgb(30 20 10 / .18);
+    --gutter-shadow: linear-gradient(to right, rgb(0 0 0 / .16), rgb(0 0 0 / 0) 7%);
+    --font-type: "Courier Prime", ui-monospace, "Courier New", monospace;
+    --ease-turn: cubic-bezier(.45,.05,.35,1);
+    --ease-out: cubic-bezier(.22,1,.36,1);
+    --ease-in: cubic-bezier(.55,0,1,.45);
+    --ease-out-back: cubic-bezier(.34,1.56,.64,1);
+    --dur-turn: 620ms; --dur-turn-mobile: 460ms; --dur-xfade: 180ms;
+    --z-book: 1; --z-tabs: 5; --z-controls: 10; --z-insert: 100;
+    /* page type scale */
+    --pg-h1: clamp(1.75rem, 9cqi, 3.5rem);
+    --pg-h2: clamp(1.4rem, 7.5cqi, 3rem);
+    --pg-body: clamp(0.8rem, 3.1cqi, 1.125rem);
+    --pg-hand: clamp(1rem, 4.2cqi, 1.5rem);
+    --pg-label: clamp(0.66rem, 2.4cqi, 0.875rem);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --desk: #1B1712; --desk-vignette: rgb(0 0 0 / .55);
+      --paper: #E6DCC6; --paper-edge: #CFC3A9; --paper-edge-dark: #B8AB8F;
+      --ink: #1A1712; --pencil: #514B41;
+      --shadow-book: 0 30px 70px rgb(0 0 0 / .6), 0 8px 18px rgb(0 0 0 / .45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --desk: #1B1712; --desk-vignette: rgb(0 0 0 / .55);
+    --paper: #E6DCC6; --paper-edge: #CFC3A9; --paper-edge-dark: #B8AB8F;
+    --ink: #1A1712; --pencil: #514B41;
+    --shadow-book: 0 30px 70px rgb(0 0 0 / .6), 0 8px 18px rgb(0 0 0 / .45);
+  }
+
+  /* Manual override (copied, not abstracted - design-spec note) */
+  :root[data-theme="dark"] {
+    --color-bg:         #14130F;
+    --color-surface:    #1F1D19;
+    --color-surface-2:  #2A2823;
+    --color-ink:        #EEE8DC;
+    --color-ink-muted:  #ADA597;
+    --color-line:       #77706A;
+    --color-rule:       #34312B;
+    --color-accent:     #FF8466;
+    --color-accent-ink: #14130F;
+    --color-link:       #8FA8FF;
+    --color-success:    #7FC48C;
+    --color-danger:     #FF8A80;
+    --color-scrim:      rgb(0 0 0 / 0.86);
+    --grain-opacity:    0.04;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+    --shadow-2: 0 16px 40px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}

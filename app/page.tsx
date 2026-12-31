@@ -50,8 +50,19 @@ export default async function LandingPage() {
           const t = TEMPLATE_META[id];
           return (
             <article key={id} className={styles.card}>
-              <div className={styles.thumb} aria-hidden="true">
-                {t.name}
+              <div className={styles.thumb}>
+                <iframe
+                  className={styles.thumbFrame}
+                  src={id === "sketchbook" ? `/templates/${id}?open=1` : `/templates/${id}`}
+                  title={`${t.name} preview`}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  loading="lazy"
+                  // @ts-expect-error inert is valid HTML
+                  inert=""
+                  sandbox="allow-scripts"
+                  scrolling="no"
+                />
               </div>
               <h2>{t.name}</h2>
               <p>{t.description}</p>
