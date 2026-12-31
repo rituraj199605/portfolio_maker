@@ -1,0 +1,56 @@
+.wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-5);
+}
+.card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-3);
+  padding: var(--s-6);
+  box-shadow: var(--shadow-1);
+}
+.card h1 {
+  font-size: 22px;
+  margin: 0 0 var(--s-2);
+}
+.sub {
+  color: var(--text-2);
+  font-size: 14px;
+  margin: 0 0 var(--s-5);
+}
+.submit {
+  width: 100%;
+  margin-top: var(--s-2);
+}
+.formError {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  border-radius: var(--r-1);
+  padding: var(--s-2) var(--s-3);
+  font-size: 13px;
+  margin-bottom: var(--s-4);
+}
+.notice {
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: var(--r-1);
+  padding: var(--s-3);
+  font-size: 13px;
+  margin-bottom: var(--s-4);
+}
+.alt {
+  margin-top: var(--s-5);
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: center;
+}
+.brand {
+  font-weight: 600;
+  margin-bottom: var(--s-5);
+}
